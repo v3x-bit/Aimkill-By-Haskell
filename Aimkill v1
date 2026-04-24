@@ -1,0 +1,186 @@
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local player = Players.LocalPlayer
+local mouse = player:GetMouse()
+
+-- States
+local platformEnabled = false
+local rapidFireEnabled = false
+local hitboxEnabled = false
+local fastKnifeEnabled = false
+local autoClickEnabled = false
+local autoSelectEnabled = false
+local platformPart = nil
+local lastStableY = 0
+
+-- UI Setup
+local screenGui = Instance.new("ScreenGui", player.PlayerGui)
+screenGui.Name = "SilentRageV5"
+screenGui.ResetOnSpawn = false
+
+local mainFrame = Instance.new("Frame", screenGui)
+mainFrame.Size = UDim2.new(0, 220, 0, 380)
+mainFrame.Position = UDim2.new(0.5, -110, 0.5, -190)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+mainFrame.Active = true
+mainFrame.Draggable = true
+
+local corner = Instance.new("UICorner", mainFrame)
+corner.CornerRadius = UDim.new(0, 10)
+
+-- Close Button (X)
+local closeBtn = Instance.new("TextButton", mainFrame)
+closeBtn.Size = UDim2.new(0, 30, 0, 30)
+closeBtn.Position = UDim2.new(1, -35, 0, 5)
+closeBtn.Text = "X"
+closeBtn.TextColor3 = Color3.new(1, 1, 1)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 0, 0)
+closeBtn.Font = Enum.Font.GothamBold
+Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 5)
+closeBtn.MouseButton1Click:Connect(function() screenGui:Destroy() end)
+
+local title = Instance.new("TextLabel", mainFrame)
+title.Size = UDim2.new(1, 0, 0, 40)
+title.Text = "Aim Kill v1.0"
+title.TextColor3 = Color3.fromRGB(255, 0, 0)
+title.TextSize = 20
+title.Font = Enum.Font.GothamBold
+title.BackgroundTransparency = 1
+
+local subTitle = Instance.new("TextLabel", mainFrame)
+subTitle.Size = UDim2.new(1, 0, 0, 15); subTitle.Position = UDim2.new(0, 0, 0, 32)
+subTitle.Text = "Made By Haskell"; subTitle.TextColor3 = Color3.new(0.8, 0.8, 0.8)
+subTitle.Font = Enum.Font.GothamSemibold; subTitle.TextSize = 12; subTitle.BackgroundTransparency = 1
+
+local container = Instance.new("Frame", mainFrame)
+container.Size = UDim2.new(1, -20, 1, -60)
+container.Position = UDim2.new(0, 10, 0, 50)
+container.BackgroundTransparency = 1
+
+local layout = Instance.new("UIListLayout", container)
+layout.Padding = UDim.new(0, 6)
+layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+
+local function createBtn(text, color, callback)
+    local btn = Instance.new("TextButton", container)
+    btn.Size = UDim2.new(1, 0, 0, 35)
+    btn.Text = text
+    btn.BackgroundColor3 = color
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Enum.Font.GothamSemibold
+    btn.TextSize = 13
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+    btn.MouseButton1Click:Connect(callback)
+    return btn
+end
+
+-- 1. Auto-Select Slot 1 (FIXED)
+local selectBtn = createBtn("Auto-Select 1: OFF", Color3.fromRGB(50, 50, 50), function() end)
+selectBtn.MouseButton1Click:Connect(function()
+    autoSelectEnabled = not autoSelectEnabled
+    selectBtn.Text = autoSelectEnabled and "Auto-Select 1: ON" or "Auto-Select 1: OFF"
+    selectBtn.BackgroundColor3 = autoSelectEnabled and Color3.fromRGB(0, 100, 200) or Color3.fromRGB(50, 50, 50)
+end)
+
+-- 2. Fast Auto-Clicker
+local clickBtn = createBtn("Auto-Clicker: ON", Color3.fromRGB(200, 100, 0), function() end)
+autoClickEnabled = true -- Default ON as requested
+clickBtn.MouseButton1Click:Connect(function()
+    autoClickEnabled = not autoClickEnabled
+    clickBtn.Text = autoClickEnabled and "Auto-Clicker: ON" or "Auto-Clicker: OFF"
+    clickBtn.BackgroundColor3 = autoClickEnabled and Color3.fromRGB(200, 100, 0) or Color3.fromRGB(50, 50, 50)
+end)
+
+-- 3. Fast Knife
+local knifeBtn = createBtn("Fast Knife: OFF", Color3.fromRGB(50, 50, 50), function() end)
+knifeBtn.MouseButton1Click:Connect(function()
+    fastKnifeEnabled = not fastKnifeEnabled
+    knifeBtn.Text = fastKnifeEnabled and "Fast Knife: ON" or "Fast Knife: OFF"
+    knifeBtn.BackgroundColor3 = fastKnifeEnabled and Color3.fromRGB(150, 0, 200) or Color3.fromRGB(50, 50, 50)
+end)
+
+-- 4. Hitbox 600
+local hitboxBtn = createBtn("Hitbox: OFF", Color3.fromRGB(50, 50, 50), function() end)
+hitboxBtn.MouseButton1Click:Connect(function()
+    hitboxEnabled = not hitboxEnabled
+    hitboxBtn.Text = hitboxEnabled and "Hitbox: ON" or "Hitbox: OFF"
+    hitboxBtn.BackgroundColor3 = hitboxEnabled and Color3.fromRGB(0, 180, 50) or Color3.fromRGB(50, 50, 50)
+end)
+
+-- 5. Air-Walk
+local airBtn = createBtn("Air-Walk: OFF", Color3.fromRGB(50, 50, 50), function() end)
+airBtn.MouseButton1Click:Connect(function()
+    platformEnabled = not platformEnabled
+    airBtn.Text = platformEnabled and "Air-Walk: ON" or "Air-Walk: OFF"
+    airBtn.BackgroundColor3 = platformEnabled and Color3.fromRGB(0, 120, 255) or Color3.fromRGB(50, 50, 50)
+    if platformEnabled then
+        lastStableY = player.Character.HumanoidRootPart.Position.Y - 3.4
+        platformPart = Instance.new("Part", workspace)
+        platformPart.Size = Vector3.new(15, 1, 15)
+        platformPart.Anchored = true
+        platformPart.Transparency = 0.7
+        platformPart.Material = Enum.Material.Neon
+        platformPart.Color = Color3.fromRGB(0, 150, 255)
+    elseif platformPart then platformPart:Destroy() end
+end)
+
+-- Toggle Menu Visibility (Key: 0)
+UIS.InputBegan:Connect(function(input, gpe)
+    if not gpe and input.KeyCode == Enum.KeyCode.Zero then
+        mainFrame.Visible = not mainFrame.Visible
+    end
+end)
+
+-- Core Logic Loop
+RunService.Stepped:Connect(function()
+    local char = player.Character
+    if not char or not char:FindFirstChild("Humanoid") then return end
+    local hum = char.Humanoid
+    local root = char:FindFirstChild("HumanoidRootPart")
+    if not root then return end
+
+    -- FIXED Auto-Select: Only equips if NOT already holding a tool
+    if autoSelectEnabled then
+        local currentTool = char:FindFirstChildOfClass("Tool")
+        if not currentTool then
+            local backpack = player:FindFirstChild("Backpack")
+            if backpack then
+                local tools = backpack:GetChildren()
+                if #tools > 0 and tools[1]:IsA("Tool") then
+                    hum:EquipTool(tools[1])
+                end
+            end
+        end
+    end
+
+    -- Fast Clicker / Fast Knife
+    if (autoClickEnabled or fastKnifeEnabled) and UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+        local tool = char:FindFirstChildOfClass("Tool")
+        if tool then
+            tool:Activate()
+            if fastKnifeEnabled then
+                for _, v in pairs(tool:GetDescendants()) do
+                    if v:IsA("RemoteEvent") then v:FireServer() end
+                end
+            end
+        end
+    end
+
+    -- Hitbox 600
+    if hitboxEnabled then
+        for _, p in pairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                local hrp = p.Character.HumanoidRootPart
+                hrp.Size = Vector3.new(600, 600, 600)
+                hrp.Transparency = 0.8
+                hrp.CanCollide = false
+            end
+        end
+    end
+
+    -- Air-Walk Update
+    if platformEnabled and platformPart then
+        platformPart.CFrame = CFrame.new(root.Position.X, lastStableY, root.Position.Z)
+    end
+end)
